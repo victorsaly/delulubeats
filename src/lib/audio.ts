@@ -62,6 +62,7 @@ export function audioState(): "none" | AudioContextState {
  */
 export function unlockAudio(): Promise<void> {
   const c = audio();
+  if (held) return Promise.resolve();
   prime(c);                                  // synchronous, still inside the gesture
   if (c.state !== "suspended") return Promise.resolve();
   return c
@@ -116,10 +117,49 @@ export function audio(): AudioContext {
     convolver.connect(wet);
     wet.connect(shaper);
   }
-  if (ctx.state === "suspended") {
+  if (ctx.state === "suspended" && !held) {
     void ctx.resume().catch(() => {});
   }
   return ctx;
+}
+
+/* ---------------- pause ----------------
+   Suspending the context stops `currentTime`, and every rhythm game here is
+   scheduled and scored on that clock — so a suspended context is a true
+   pause: queued notes, visual cues and the scoring windows all freeze
+   together and pick up in step. `held` keeps the unlock handlers and
+   `audio()` itself from resuming it behind the pause sheet's back. */
+let held = false;
+
+export function audioHeld(): boolean {
+  return held;
+}
+
+/** Freeze the audio clock. Returns false when there is nothing to freeze. */
+export function holdAudio(): boolean {
+  if (!ctx || ctx.state !== "running") return false;
+  held = true;
+  void ctx.suspend().catch(() => {});
+  return true;
+}
+
+/**
+ * Let the clock run again. `silent` drops the master for a moment first, so
+ * notes that were already queued when the run is being abandoned do not
+ * sound on the way out.
+ */
+export function releaseAudio(silent = false): Promise<void> {
+  if (!held) return Promise.resolve();
+  held = false;
+  if (!ctx) return Promise.resolve();
+  if (silent && masterBus) {
+    const t = ctx.currentTime;
+    masterBus.gain.cancelScheduledValues(t);
+    masterBus.gain.setValueAtTime(0, t);
+    masterBus.gain.setValueAtTime(0, t + 0.45);
+    masterBus.gain.linearRampToValueAtTime(0.92, t + 0.5);
+  }
+  return ctx.resume().catch(() => {});
 }
 
 function satCurve(drive: number) {
@@ -174,9 +214,77 @@ export function now(): number {
  * estimate, and 0 is a safe floor.
  */
 export function heardNow(): number {
+  return rawHeardNow() - tapOffsetMs() / 1000;
+}
+
+/**
+ * `heardNow()` before the player's own calibration is taken off. Only the
+ * calibration screen should read this: it is measuring the very offset that
+ * `heardNow()` subtracts, so it has to see the clock without it.
+ */
+export function rawHeardNow(): number {
   const c = audio();
   const latency = c.outputLatency || c.baseLatency || 0;
   return c.currentTime - latency;
+}
+
+/* ---------------- per-device tap offset ---------------- */
+
+/* What the browser reports as output latency is a guess, and on Safari and on
+   Bluetooth it is a poor one. /calibrate measures how late this player's taps
+   really land against a click on this device, and that figure is taken off
+   inside heardNow() so every game gets it at once. Zero until measured. */
+const OFFSET_KEY = "beats-tap-offset-ms";
+const OFFSET_MIN = -150;
+const OFFSET_MAX = 400;
+let tapOffset: number | null = null;
+
+/** The saved calibration, in milliseconds. Positive means taps land late. */
+export function tapOffsetMs(): number {
+  if (tapOffset === null) {
+    tapOffset = 0;
+    try {
+      const saved = Number(window.localStorage.getItem(OFFSET_KEY));
+      if (Number.isFinite(saved)) tapOffset = Math.max(OFFSET_MIN, Math.min(OFFSET_MAX, saved));
+    } catch {
+      /* storage blocked: play uncalibrated */
+    }
+  }
+  return tapOffset;
+}
+
+/** Save a calibration. Zero clears it. */
+export function setTapOffsetMs(ms: number) {
+  tapOffset = Number.isFinite(ms) ? Math.max(OFFSET_MIN, Math.min(OFFSET_MAX, Math.round(ms))) : 0;
+  try {
+    if (tapOffset === 0) window.localStorage.removeItem(OFFSET_KEY);
+    else window.localStorage.setItem(OFFSET_KEY, String(tapOffset));
+  } catch {
+    /* storage blocked: it still holds for this visit */
+  }
+}
+
+/* A handler runs some time after the finger lands: up to a frame on a busy
+   page. The event carries the moment it actually happened, on the same
+   timeline as performance.now(), so the gap between the two is how late we
+   are reading the audio clock. This is not a second clock: the tap is still
+   placed on currentTime, only moved back by the delay in reading it. A gap
+   that is negative or implausibly long means the browser's timeStamp is not
+   on that timeline, and is ignored. */
+function readLag(e?: { timeStamp: number }): number {
+  if (!e || typeof performance === "undefined") return 0;
+  const lag = performance.now() - e.timeStamp;
+  return lag >= 0 && lag < 250 ? lag / 1000 : 0;
+}
+
+/** When a tap happened, on the heard clock. Pass the event that carried it. */
+export function tapTime(e?: { timeStamp: number }): number {
+  return heardNow() - readLag(e);
+}
+
+/** `tapTime()` without the calibration. For the calibration screen only. */
+export function rawTapTime(e?: { timeStamp: number }): number {
+  return rawHeardNow() - readLag(e);
 }
 
 /** Sidechain pump: dip the duck bus when a kick lands. */
@@ -193,6 +301,7 @@ function duck(t: number, amount: number) {
 
 /** Crisp rollover/click blip: sine fundamental + octave and 3rd-harmonic sparkle, fast attack. */
 export function uiBlip(freq = 587, vol = 0.05, dur = 0.07) {
+  if (held) return;                          // a frozen clock would stack these up and fire them on resume
   const c = audio();
   const t = c.currentTime;
   const f = freq * 2; // voiced an octave up — bright, glassy

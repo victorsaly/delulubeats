@@ -284,3 +284,10 @@
 @media (prefers-reduced-motion: reduce) {
   .beat .bar, .beat .hole, .beat .count { animation-duration: 0.12s; }
 }
+/* The phone app: clear the notch and the round back button beside it. */
+:global(html.app) .eyebrow {
+  top: calc(var(--sat) + 62px);
+  font-size: 13px;
+}
+:global(html.app) .round { top: calc(var(--sat) + 96px); font-size: 12px; }
+:global(html.app) .instruction { bottom: calc(var(--sab) + 28px); }

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useAppMode } from "@/lib/app";
 import Leaderboard from "@/components/Leaderboard";
 import GameMark, { type GameKey } from "@/components/GameMark";
 import { RANKED } from "@/lib/arcade";
@@ -14,6 +15,7 @@ import { RANKED } from "@/lib/arcade";
  * can verify appear here; the list grows as checkers are written.
  */
 export default function LeaderboardPage() {
+  const app = useAppMode();
   const [game, setGame] = useState<string>(RANKED[0].key);
   const [level, setLevel] = useState<string>(RANKED[0].levels[0].key);
 
@@ -22,6 +24,7 @@ export default function LeaderboardPage() {
   return (
     <main className="stage menuStage">
       <div className="boardPage">
+        {app && <header className="appHomeHead" style={{ marginBottom: 0 }}><h1 className="appTitle">Ranks</h1></header>}
         <div className="boardTiles" role="group" aria-label="Game">
           {RANKED.map((g, i) => (
             <button key={g.key} className="boardTile" data-game={g.key}

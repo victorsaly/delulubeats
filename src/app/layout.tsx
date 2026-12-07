@@ -15,6 +15,11 @@ import {
   TWITTER_IMAGE,
 } from "@/lib/site";
 import "./globals.css";
+import "./app.css";
+import AppTabs from "@/components/AppTabs";
+import AppPause from "@/components/AppPause";
+import AppFirstRun from "@/components/AppFirstRun";
+import { APP_MODE_SCRIPT } from "@/lib/app";
 
 const display = Unbounded({
   variable: "--font-display",
@@ -139,8 +144,11 @@ const structuredData = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body className={`${display.variable} ${mono.variable}`}>
+        {/* Marks the phone app before first paint, so the app frame never
+            flashes the website first. See src/lib/app.ts. */}
+        <script dangerouslySetInnerHTML={{ __html: APP_MODE_SCRIPT }} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
@@ -151,6 +159,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <SoundGate />
         <Chrome />
         {children}
+        <AppTabs />
+        <AppPause />
+        <AppFirstRun />
       </body>
     </html>
   );

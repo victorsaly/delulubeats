@@ -1,0 +1,511 @@
+/* ==========================================================================
+   The phone app's frame.
+
+   Everything here is scoped to html.app, which only the Capacitor shell (or
+   ?app=1 in a browser) sets. See src/lib/app.ts. The website is untouched.
+
+   Rules for every screen, from docs/mobile-design-plan.md:
+   - nothing interactive in the top or bottom safe area
+   - touch targets 44pt or more, text 13px or more, labels 12px at the least
+   - the main action sits in the bottom third, full width
+   - no keyboard hints, no hover effects
+   ========================================================================== */
+
+html.app {
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --tabs: 56px;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+/* A browser has no notch. The preview pretends it has an iPhone's. */
+html.appPreview { --sat: 59px; --sab: 34px; }
+
+html.app body { overscroll-behavior: none; }
+html.app button, html.app a { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+
+/* ---------- stages ---------- */
+html.app .stage {
+  padding: calc(var(--sat) + 60px) 16px calc(var(--sab) + 16px);
+}
+html.app .menuStage {
+  justify-content: flex-start;
+  /* room for the pinned Start bar */
+  padding-bottom: calc(var(--sab) + 108px);
+}
+html.app .appHome,
+html.app .appPage,
+html.app .menuStage:has(.boardPage) {
+  padding-top: calc(var(--sat) + 8px);
+  padding-bottom: calc(var(--sab) + var(--tabs) + 24px);
+  align-items: stretch;
+}
+
+/* ---------- the way out of a screen ---------- */
+html.app .homeLink {
+  top: calc(var(--sat) + 6px); left: 16px;
+  width: 44px; height: 44px; padding: 0;
+  color: var(--bone);
+  background: rgba(17, 19, 26, 0.8);
+  border-color: rgba(239, 240, 244, 0.2);
+}
+html.app .fsBtn, html.app .kbd, html.app .deskHint, html.app .touchNote, html.app .footJoke { display: none; }
+html.app .hud { top: calc(var(--sat) + 62px); left: 16px; font-size: 13px; }
+
+/* ---------- game setup ---------- */
+html.app .gameRoot .wordmark { font-size: clamp(26px, 8.4vw, 36px); margin-top: 4px; }
+html.app .gameRoot .tagline {
+  font-size: 15px; line-height: 1.5; max-width: 34ch; margin-bottom: 18px;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+}
+html.app .diffs, html.app .modes, html.app .types { width: 100%; }
+html.app .diffs {
+  display: flex; gap: 4px; padding: 4px; margin-bottom: 14px;
+  border-radius: 18px; background: #151720; border: 1px solid var(--line);
+}
+html.app .diffs .diff {
+  flex: 1; min-width: 0; min-height: 56px; margin: 0; padding: 6px 2px;
+  border: 0; border-radius: 14px;
+  font-size: 14px; font-weight: 600; letter-spacing: 0.04em;
+}
+html.app .diff small, html.app .mode small { font-size: 12px; letter-spacing: 0; opacity: 0.85; text-transform: none; }
+html.app .modes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+html.app .modes .mode {
+  flex: 1; min-height: 56px; margin: 0; padding: 8px 14px;
+  border-radius: 18px; font-size: 14px;
+}
+html.app .best { margin-top: 12px; font-size: 13px; }
+html.app .optionToggle { min-height: 44px; font-size: 13px; }
+
+html.app .appHelpBtn {
+  position: fixed; z-index: 46;
+  top: calc(var(--sat) + 6px); right: 16px;
+  height: 44px; padding: 0 16px;
+  border-radius: 999px; border: 1px solid rgba(239, 240, 244, 0.2);
+  background: rgba(17, 19, 26, 0.8); color: var(--bone);
+  font-size: 13px;
+}
+html.app .appStartBar {
+  position: fixed; z-index: 46; left: 0; right: 0; bottom: 0;
+  padding: 16px 16px calc(var(--sab) + 16px);
+  background: linear-gradient(to top, var(--ink) 62%, transparent);
+  pointer-events: none;
+}
+html.app .appStart {
+  pointer-events: auto;
+  width: 100%; min-height: 64px;
+  border: 0; border-radius: 999px;
+  background: var(--bone); color: var(--ink);
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 900; font-size: 18px; letter-spacing: 0.04em; text-transform: uppercase;
+}
+html.app .appStart:active { transform: scale(0.98); }
+html.app .helpOverlay { align-items: flex-end; padding: 0; }
+html.app .helpPanel {
+  width: 100%; max-width: none; max-height: 82vh; overflow-y: auto;
+  border-radius: 30px 30px 0 0;
+  padding: 22px 20px calc(var(--sab) + 24px);
+  font-size: 15px;
+}
+
+/* ---------- tab bar ---------- */
+.appTabs {
+  position: fixed; z-index: 50; left: 0; right: 0; bottom: 0;
+  height: calc(var(--tabs) + var(--sab)); padding-bottom: var(--sab);
+  display: flex;
+  background: #11131a; border-top: 1px solid var(--line);
+}
+.appTab {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  font-size: 12px; color: #9093a1; text-decoration: none;
+}
+.appTab[aria-current="page"] { color: var(--bone); }
+
+/* ---------- Games tab ---------- */
+.appHomeHead {
+  display: flex; align-items: center; justify-content: space-between;
+  min-height: 44px; margin-bottom: 10px; width: 100%; flex: none;
+}
+.appBrand, .appTitle {
+  margin: 0; font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 900; font-size: 20px; text-transform: uppercase; white-space: nowrap;
+}
+.appTitle { font-size: 22px; }
+.appChip {
+  font-size: 13px; color: #9093a1; white-space: nowrap;
+  border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px;
+}
+.appDaily {
+  width: 100%; padding: 16px; border-radius: 24px;
+  background: color-mix(in srgb, var(--accent, #c48bff) 12%, #151720);
+  border: 1px solid var(--accent, #c48bff);
+  display: flex; flex-direction: column; gap: 10px; padding: 14px 16px;
+}
+.appDailyTop {
+  display: flex; justify-content: space-between;
+  font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--accent-text, var(--accent, #c48bff));
+}
+.appDailyBody { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.appDailyBody h2 {
+  margin: 0; font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 900; font-size: 21px; text-transform: uppercase; white-space: nowrap;
+}
+.appDailyBody p { margin: 6px 0 0; font-size: 13px; color: #b9bcc8; }
+.appDailyMark { flex: none; width: 84px; }
+.appDailyMark svg, .appTileMark svg { display: block; width: 100%; height: auto; }
+.appDailyGo {
+  min-height: 48px; border: 0; border-radius: 999px;
+  background: var(--bone); color: var(--ink);
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 900; font-size: 15px; text-transform: uppercase;
+}
+.appLabel {
+  margin: 16px 0 8px; font-size: 13px; font-weight: 400;
+  letter-spacing: 0.14em; text-transform: uppercase; color: #9093a1;
+}
+.appGrid {
+  width: 100%; flex: 1; min-height: 0;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(92px, 1fr); gap: 10px;
+}
+.appTile {
+  min-height: 0; padding: 10px 6px; border-radius: 20px;
+  background: #151720; border: 1px solid var(--line);
+  display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; gap: 4px;
+  color: var(--bone); text-decoration: none; text-align: center;
+}
+.appTile:active { border-color: var(--accent, var(--bone)); }
+.appTileMark { width: 72px; max-width: 100%; }
+.appTile b {
+  font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 700; font-size: 12px; line-height: 1.2; text-transform: uppercase;
+}
+.appTile small { font-size: 12px; color: #9093a1; }
+
+/* ---------- You tab ---------- */
+.appCard {
+  width: 100%; padding: 16px; border-radius: 24px;
+  background: #151720; border: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.appEyebrow { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: #9093a1; }
+.appName { font-family: var(--font-display), system-ui, sans-serif; font-weight: 700; font-size: 22px; }
+.appText { margin: 0; font-size: 15px; line-height: 1.5; color: #b9bcc8; }
+.appNote { margin: 0; font-size: 13px; color: #b9bcc8; }
+.appRowBtns { display: flex; gap: 8px; }
+.appPill {
+  min-height: 44px; padding: 0 18px; border-radius: 999px;
+  border: 1px solid rgba(239, 240, 244, 0.2); background: none; color: var(--bone);
+  font-size: 14px; font-weight: 600; white-space: nowrap;
+}
+.appPillOn { background: var(--bone); color: var(--ink); border-color: var(--bone); }
+.appPill:disabled { opacity: 0.45; }
+.appWide {
+  min-height: 52px; border: 0; border-radius: 999px;
+  background: var(--bone); color: var(--ink); font-size: 16px; font-weight: 600;
+}
+.appInput {
+  min-height: 52px; padding: 0 16px; border-radius: 16px;
+  border: 1px solid rgba(239, 240, 244, 0.35); background: var(--ink); color: var(--bone);
+  font: inherit; font-size: 17px;
+}
+.appList {
+  width: 100%; margin-top: 14px; border-radius: 20px; overflow: hidden;
+  background: #151720; border: 1px solid var(--line);
+  display: flex; flex-direction: column;
+}
+.appListRow {
+  min-height: 54px; padding: 0 16px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: none; border: 0; border-top: 1px solid rgba(239, 240, 244, 0.1);
+  color: var(--bone); font: inherit; font-size: 15px; text-align: left; text-decoration: none;
+}
+.appListRow:first-child { border-top: 0; }
+.appListRow small { color: #9093a1; font-size: 13px; }
+.appListRow svg { flex: none; color: #9093a1; }
+.appDanger { color: #ff8a8a; }
+
+/* ---------- Ranks tab ---------- */
+html.app .boardPage { width: 100%; }
+html.app .boardPage { gap: 14px; align-items: stretch; max-width: none; }
+html.app .boardTiles {
+  display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 8px;
+  width: auto; max-width: none; margin: 0 -16px; padding: 0 16px;
+  scrollbar-width: none;
+}
+html.app .boardTiles::-webkit-scrollbar { display: none; }
+html.app .boardTile {
+  flex: none; width: auto; min-height: 44px; padding: 0 14px;
+  flex-direction: row; align-items: center; gap: 8px; border-radius: 999px;
+}
+html.app .boardTileMark { width: 34px; }
+html.app .boardTileName { font-size: 13px; letter-spacing: 0; text-transform: none; white-space: nowrap; }
+html.app .boardWrap { width: 100%; }
+html.app .boardHead { flex-direction: column; align-items: stretch; }
+html.app .boardControls { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+html.app .boardControls .modes { margin: 0; flex-wrap: nowrap; }
+html.app .boardControls .mode { min-height: 44px; padding: 0 8px; }
+html.app .boardRow { min-height: 50px; font-size: 15px; }
+html.app .boardNote, html.app .boardMeta, html.app .boardEyebrow { font-size: 13px; }
+html.app .boardFoot .ghost { width: 100%; min-height: 52px; font-size: 13px; }
+html.app .linkish { min-height: 44px; font-size: 13px; }
+
+/* ---------- play screens: the top strip sits beside the way out ---------- */
+html.app .tempoHud,
+html.app .memHud {
+  top: calc(var(--sat) + 6px); left: 72px; right: 16px; width: auto;
+  min-height: 44px; padding: 0; transform: none;
+  justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 2px 14px;
+  font-size: 12px; letter-spacing: 0.08em;
+}
+html.app .hint,
+html.app .tapHint {
+  bottom: calc(var(--sab) + 14px); padding: 0 16px;
+  font-size: 12px; letter-spacing: 0.08em;
+}
+html.app .menuStage .hint { bottom: auto; }
+/* Words that only make sense with a keyboard. */
+html.app .kbdWords { display: none; }
+html.app .deskHint { display: none !important; }
+
+/* The Games tab is one screen: the grid takes whatever height is left, and
+   only a very short phone scrolls. */
+html.app .appHome { overflow-y: auto; padding-bottom: calc(var(--sab) + var(--tabs) + 12px); }
+.appDaily, .appLabel { flex: none; }
+
+/* A still, quiet ground in place of the moving field. */
+html.app body {
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgba(139, 92, 246, 0.07), transparent 70%),
+    var(--ink);
+}
+html.app .starField { display: none; }
+
+/* ---------- play screens: every game sits at the same height, centred in
+   the space between the top strip and the home indicator ---------- */
+html.app .stage:not(.menuStage):not(.resStage):not(.resScrim) {
+  justify-content: center;
+  padding-bottom: calc(var(--sab) + 60px);
+}
+
+/* ---------- stats as cards, the way Calibrate shows them ---------- */
+html.app .statRow {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+  width: 100%; max-width: 420px; margin: 16px 0;
+}
+html.app .statRow .stat {
+  padding: 14px 16px; border-radius: 16px; text-align: left;
+  background: #151720; border: 1px solid var(--line);
+  display: flex; flex-direction: column-reverse; gap: 6px;
+}
+html.app .statRow .stat b { font-size: 22px; }
+html.app .statRow .stat span { font-size: 12px; letter-spacing: 0.1em; }
+html.app .menuStage .hint { display: none; }
+
+/* ---------- Refrain: a keyboard that reads as a piano ---------- */
+/* On Easy only the white keys play. The sharps are still drawn, dimmed and
+   untouchable, so the row is recognisably a piano and not eight slabs. */
+.pKey.ghost { display: none; }
+html.app .pKey.ghost { display: block; pointer-events: none; opacity: 0.9; }
+html.app .pianoWrap { width: 100%; height: clamp(190px, 30vh, 250px); }
+html.app .pKey.white { border-radius: 0 0 12px 12px; }
+html.app .pKey small { display: none; }
+html.app .pKey .noteLabel { font-size: 13px; margin-bottom: 12px; }
+
+/* ---------- the top-left button: back on setup and results, pause in a run ---------- */
+html.app .homeLink .pauseIcon { display: none; }
+html.app:has(main.stage:not(.menuStage):not(.resStage):not(.resScrim)) .homeLink[data-game] .pauseIcon { display: block; }
+html.app:has(main.stage:not(.menuStage):not(.resStage):not(.resScrim)) .homeLink[data-game] .backIcon { display: none; }
+
+/* ---------- pause sheet ---------- */
+html.app .pauseScrim {
+  position: fixed; inset: 0; z-index: 90;
+  display: flex; align-items: flex-end; justify-content: center;
+  background: rgba(8, 9, 13, 0.72);
+  animation: pauseFade 0.18s ease-out both;
+}
+html.app .pauseSheet {
+  width: 100%; box-sizing: border-box;
+  padding: 10px 16px calc(var(--sab) + 16px);
+  background: #151720; border-top: 1px solid var(--line);
+  border-radius: 28px 28px 0 0;
+  display: flex; flex-direction: column; gap: 10px;
+  animation: pauseRise 0.26s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+html.app .pauseGrab {
+  align-self: center; width: 40px; height: 5px; border-radius: 999px;
+  background: rgba(239, 240, 244, 0.22); margin-bottom: 8px;
+}
+html.app .pauseSheet h2 {
+  margin: 0; font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 900; font-size: 24px; text-transform: uppercase; letter-spacing: 0.03em;
+}
+html.app .pauseSheet p { margin: 0 0 10px; font-size: 15px; line-height: 1.5; color: #b9bcc8; }
+html.app .pauseSheet .cta { width: 100%; min-height: 64px; margin: 0; font-size: 17px; }
+html.app .pauseRow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+html.app .pauseRow .ghost { min-height: 56px; margin: 0; font-size: 15px; }
+html.app .pauseScrim:has(.pauseCount) { align-items: center; }
+html.app .pauseCount {
+  font-family: var(--font-display), system-ui, sans-serif; font-weight: 900;
+  font-size: 120px; line-height: 1; color: var(--bone);
+  animation: pauseTick 0.6s ease-out both;
+}
+@keyframes pauseFade { from { opacity: 0; } }
+@keyframes pauseRise { from { transform: translateY(100%); } }
+@keyframes pauseTick { from { transform: scale(1.35); opacity: 0; } 30% { opacity: 1; } to { transform: scale(1); opacity: 0.85; } }
+@media (prefers-reduced-motion: reduce) {
+  html.app .pauseScrim, html.app .pauseSheet, html.app .pauseCount { animation: none; }
+}
+
+/* ---------- results: one layout for all nine ----------
+   Verdict and score at the top, the breakdown in cards, and the actions as
+   a block at the thumb: board line, then Share beside Menu, then the one
+   primary button along the bottom edge. */
+html.app .stage.resStage, html.app .stage.resScrim {
+  background: var(--ink);
+  display: flex; flex-direction: column; min-height: 100dvh; box-sizing: border-box;
+  justify-content: flex-start; align-items: center;
+  padding: calc(var(--sat) + 62px) 16px calc(var(--sab) + 16px);
+  overflow-y: auto;
+}
+html.app .stage.resStage.soundRes { background: rgba(12, 13, 18, 0.86); }
+/* fever, phantom and off-grid wrap their results in one animated block */
+html.app .resScrim > div {
+  flex: 1 0 auto; width: 100%; max-width: 480px;
+  display: flex; flex-direction: column; align-items: center;
+}
+html.app .resHead { padding: 0 0 8px; width: 100%; }
+html.app .resVerdict { font-size: clamp(22px, 7vw, 30px); line-height: 1.15; margin: 0 0 10px; }
+html.app .resTotal { font-size: 13px; letter-spacing: 0.1em; line-height: 1.6; }
+html.app .gameRoot .record, html.app .record {
+  display: inline-block; margin: 12px 0 0; padding: 7px 14px; border-radius: 999px;
+  font-size: 12px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase;
+  color: #0c0d12; background: #5fe3a1; text-shadow: none;
+}
+html.app .resActions {
+  margin-top: auto; width: 100%; max-width: 480px; box-sizing: border-box;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;
+  padding: 18px 0 0; flex: none;
+}
+html.app .resActions > * { order: 2; margin: 0; min-width: 0; }
+html.app .resActions > .ghost { min-height: 56px; font-size: 14px; padding: 0 10px; }
+html.app .resActions > .ghost:not(.shareAction) { order: 3; }
+html.app .resActions > .cta { order: 4; grid-column: 1 / -1; min-height: 64px; font-size: 17px; }
+/* the board line, or the offer to join it, spans the row above the pair */
+html.app .resActions > .rankLine,
+html.app .resActions > .ghost[data-note="523"]:not(.shareAction) { order: 1; grid-column: 1 / -1; }
+html.app .resActions > .rankLine {
+  padding: 14px 16px; border-radius: 16px; text-align: left; font-size: 14px;
+  background: #151720; border: 1px solid var(--line);
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+}
+html.app .resActions > .shareAction { white-space: nowrap; letter-spacing: 0.06em; font-size: 13px; gap: 7px; }
+
+/* ---------- Games tab in colour ----------
+   The website keeps its hub monochrome and only shows a game's accent on
+   hover. A phone has no hover, so here each tile wears its accent at rest:
+   the mark, a faint wash and the border. */
+html.app .appTile {
+  background:
+    radial-gradient(140% 100% at 50% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%),
+    #151720;
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--line));
+}
+html.app .appTileMark { color: var(--accent); }
+html.app .appTile:active { border-color: var(--accent); background-color: color-mix(in srgb, var(--accent) 14%, #151720); }
+html.app .appDailyMark { color: var(--accent); }
+
+/* ---------- How to play sheet ---------- */
+html.app .howScrim {
+  position: fixed; inset: 0; z-index: 90;
+  display: flex; align-items: flex-end;
+  background: rgba(6, 7, 10, 0.78);
+  animation: pauseFade 0.18s ease-out both;
+}
+html.app .howSheet {
+  width: 100%; box-sizing: border-box; max-height: calc(100dvh - var(--sat) - 12px); overflow-y: auto;
+  padding: 10px 20px calc(var(--sab) + 16px);
+  background: #151720; border-top: 1px solid rgba(239, 240, 244, 0.2);
+  border-radius: 30px 30px 0 0;
+  display: flex; flex-direction: column; gap: 10px; text-align: left;
+  animation: pauseRise 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+html.app .howHead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+html.app .howHead h2 {
+  margin: 0; font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 900; font-size: 20px; text-transform: uppercase; white-space: nowrap;
+}
+html.app .howHead span { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); white-space: nowrap; }
+html.app .howSheet p { margin: 0; font-size: 14px; line-height: 1.45; }
+html.app .howIntro { color: #b9bcc8; }
+html.app .howSteps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+html.app .howSteps li {
+  display: flex; gap: 12px; align-items: center;
+  padding: 10px 12px; border-radius: 14px; background: #0c0d12; border: 1px solid var(--line);
+  font-size: 14px; line-height: 1.4;
+}
+html.app .howSteps li b {
+  flex: none; width: 28px; height: 28px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 13px;
+  background: var(--accent); color: #0c0d12;
+}
+html.app .howSheet h3 {
+  margin: 4px 0 0; font-size: 12px; font-weight: 400;
+  letter-spacing: 0.14em; text-transform: uppercase; color: #9093a1;
+}
+html.app .howLevels { display: grid; gap: 6px; }
+html.app .howLevels div {
+  min-width: 0; padding: 8px 6px; border-radius: 12px; text-align: center;
+  background: #0c0d12; border: 1px solid var(--line);
+  display: flex; flex-direction: column; gap: 3px;
+}
+html.app .howLevels b { font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; }
+html.app .howLevels span { font-size: 12px; line-height: 1.3; color: #9093a1; }
+html.app .howTip {
+  display: flex; gap: 10px; align-items: baseline;
+  padding: 10px 12px; border-radius: 14px; border: 1px dashed var(--accent);
+}
+html.app .howTip b { flex: none; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+html.app .howSheet .cta { width: 100%; min-height: 58px; margin: 4px 0 0; font-size: 16px; flex: none; }
+@media (prefers-reduced-motion: reduce) { html.app .howScrim, html.app .howSheet { animation: none; } }
+
+/* ---------- first run ---------- */
+html.app .firstRun {
+  position: fixed; inset: 0; z-index: 95; box-sizing: border-box;
+  padding: var(--sat) 0 calc(var(--sab) + 8px);
+  display: flex; flex-direction: column;
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgba(139, 92, 246, 0.1), transparent 70%),
+    var(--ink);
+  color: var(--bone); text-align: left;
+}
+html.app .firstRunBody { flex: 1; min-height: 0; padding: 0 24px; display: flex; flex-direction: column; justify-content: center; gap: 22px; }
+html.app .firstRun .appBrand { font-size: 20px; }
+html.app .firstRun h1 {
+  margin: 0; font-family: var(--font-display), system-ui, sans-serif;
+  font-weight: 900; font-size: 40px; line-height: 1.08; text-transform: uppercase;
+}
+html.app .firstRunBody > p { margin: 0; font-size: 17px; line-height: 1.5; color: #b9bcc8; }
+html.app .firstRunNotes { display: flex; flex-direction: column; gap: 10px; }
+html.app .firstRunNotes div {
+  display: flex; gap: 14px; align-items: center;
+  padding: 14px 16px; border-radius: 18px; background: #151720; border: 1px solid var(--line);
+  font-size: 15px; line-height: 1.45;
+}
+html.app .firstRunNotes svg { flex: none; color: #ffb02e; }
+html.app .firstRunActions { padding: 0 20px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+html.app .firstRunActions .appStart { width: 100%; }
+html.app .firstRunActions .linkish { min-height: 44px; font-size: 14px; color: #b9bcc8; }
+
+/* Markup that only the phone app shows. */
+html:not(.app) .appOnly { display: none !important; }
+html.app .resScrim .statRow { margin: 18px 0 0; text-align: left; }
+
+/* The "signed in" note clears the home indicator and the tab bar. */
+html.app .signedInNote { bottom: calc(var(--sab) + var(--tabs) + 12px); }
+
+/* ---------- sign-in chooser ---------- */
+html.app .pauseSheet .signInAlt { min-height: 56px; margin: 0; font-size: 15px; }
+html.app .pauseSheet .signInNot { align-self: center; min-height: 44px; font-size: 14px; color: #b9bcc8; }
+html.app .webOnly { display: none !important; }
+html.app .pauseSheet .cta { font-size: 15px; white-space: nowrap; }

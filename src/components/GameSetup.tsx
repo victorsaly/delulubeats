@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { getBest, scoreKey } from "@/lib/store";
+import { usePathname } from "next/navigation";
+import { useAppMode } from "@/lib/app";
+import { HOW_TO } from "@/lib/howto";
 
 export type DiffDef = { key: string; label: string; sub: string; note: number };
 export type FormatDef = { key: string; label: string; sub?: string; icon?: ReactNode };
@@ -48,6 +52,9 @@ export default function GameSetup({
   /** Render the best score; defaults to one decimal. Level-based games pass their own. */
   formatBest?: (best: number) => string;
 }) {
+  const app = useAppMode();
+  const route = usePathname().split("/")[1] ?? "";
+  const howTo = app ? HOW_TO[route] : undefined;
   const [showHelp, setShowHelp] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
   const appliedSharedLevel = useRef(false);
@@ -211,17 +218,56 @@ export default function GameSetup({
           {!formatsPrimary && formatRow}
         </>
       )}
-      <div className="menuActions">
-        {helpContent && (
-          <button className="ghost helpToggle" data-note="349" onClick={() => setShowHelp(true)}>
-            How to play
+      {app ? (
+        /* On the phone Start is pinned under the thumb and How to play sits
+           top right. Portalled out: the menu's entrance animation transforms
+           its ancestors, and a transformed ancestor captures position: fixed. */
+        createPortal(
+          <>
+            {(howTo || helpContent) && (
+              <button className="appHelpBtn" data-note="349" onClick={() => setShowHelp(true)}>
+                How to play
+              </button>
+            )}
+            <div className="appStartBar">
+              <button className="appStart" data-note="440" onClick={onStart}>Start</button>
+            </div>
+            {showHelp && howTo && (
+              <div className="howScrim" data-game={route} onClick={() => setShowHelp(false)}>
+                <div className="howSheet" role="dialog" aria-modal="true" aria-label={`How to play ${howTo.title}`} onClick={(e) => e.stopPropagation()}>
+                  <span className="pauseGrab" aria-hidden />
+                  <div className="howHead"><h2>How to play</h2><span>{howTo.title}</span></div>
+                  <p className="howIntro">{howTo.intro}</p>
+                  <ol className="howSteps">
+                    {howTo.steps.map((step, i) => <li key={step}><b>{i + 1}</b><span>{step}</span></li>)}
+                  </ol>
+                  <h3>Scoring</h3>
+                  <p className="howBody">{howTo.scoring}</p>
+                  <h3>Difficulty</h3>
+                  <div className="howLevels" style={{ gridTemplateColumns: `repeat(${diffs.length}, minmax(0, 1fr))` }}>
+                    {diffs.map((d) => <div key={d.key}><b>{d.label}</b><span>{d.sub}</span></div>)}
+                  </div>
+                  <p className="howTip"><b>Tip</b><span>{howTo.tip}</span></p>
+                  <button className="cta" data-note="440" onClick={() => setShowHelp(false)}>Got it</button>
+                </div>
+              </div>
+            )}
+          </>,
+          document.body,
+        )
+      ) : (
+        <div className="menuActions">
+          {helpContent && (
+            <button className="ghost helpToggle" data-note="349" onClick={() => setShowHelp(true)}>
+              How to play
+            </button>
+          )}
+          <button className="cta" data-note="440" onClick={onStart}>
+            Start
           </button>
-        )}
-        <button className="cta" data-note="440" onClick={onStart}>
-          Start
-        </button>
-      </div>
-      {showHelp && helpContent && (
+        </div>
+      )}
+      {showHelp && helpContent && !howTo && (
         <div className="helpOverlay" role="dialog" aria-modal="true" aria-label={helpContent.title} onClick={() => setShowHelp(false)}>
           <div className="helpPanel" onClick={(e) => e.stopPropagation()}>
             <div className="helpHeader">

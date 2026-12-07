@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { audioState, uiBlip, unlockAudio } from "@/lib/audio";
+import { useAppMode } from "@/lib/app";
+import { isTabPath } from "@/components/AppTabs";
+import { PAUSE_EVENT, gameOf } from "@/components/AppPause";
 
 /**
  * App-wide chrome: fullscreen toggle, home link, and the rollover
@@ -15,6 +18,7 @@ import { audioState, uiBlip, unlockAudio } from "@/lib/audio";
 export default function Chrome() {
   const path = usePathname();
   const router = useRouter();
+  const app = useAppMode();
   const [isTouchDevice, setIsTouchDevice] = useState(false);
   const [isNavigating, setIsNavigating] = useState(false);
   const [navigatingGame, setNavigatingGame] = useState<string | null>(null);
@@ -137,10 +141,34 @@ export default function Chrome() {
           <p>Loading game</p>
         </div>
       )}
-      {path !== "/" && (
-        <Link href="/" className="corner homeLink" data-note="349" aria-label="Back to games menu">
-          <span className="homeLinkInner homeLinkLong">◂ Back to games</span>
-          <span className="homeLinkInner homeLinkShort">◂ Menu</span>
+      {path !== "/" && !(app && isTabPath(path)) && (
+        <Link
+          href="/"
+          className="corner homeLink"
+          data-note="349"
+          data-game={app ? gameOf(path) ?? undefined : undefined}
+          aria-label={app && gameOf(path) ? "Back, or pause a run" : "Back to games menu"}
+          onClick={(e) => {
+            /* Mid-run in the app this is the pause button: AppPause claims the
+               event when there is a run to pause, and the link stays a link
+               everywhere else. */
+            if (!app) return;
+            const ask = new Event(PAUSE_EVENT, { cancelable: true });
+            window.dispatchEvent(ask);
+            if (ask.defaultPrevented) e.preventDefault();
+          }}
+        >
+          {app ? (
+            <>
+              <svg className="backIcon" aria-hidden width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4l-6 6 6 6" /></svg>
+              <svg className="pauseIcon" aria-hidden width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><rect x="4.500" y="3.500" width="4" height="13" rx="1.200" /><rect x="11.500" y="3.500" width="4" height="13" rx="1.200" /></svg>
+            </>
+          ) : (
+            <>
+              <span className="homeLinkInner homeLinkLong">◂ Back to games</span>
+              <span className="homeLinkInner homeLinkShort">◂ Menu</span>
+            </>
+          )}
         </Link>
       )}
       {!isTouchDevice && (

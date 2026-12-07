@@ -206,7 +206,8 @@ export default function Leaderboard({
           )
         ) : (
           <button className="ghost" data-note={523} onClick={() => signIn()}>
-            Sign in with Google to post your score
+            <span className="webOnly">Sign in with Google to post your score</span>
+            <span className="appOnly">Sign in to post your score</span>
           </button>
         )}
         {error && <p className="boardNote" role="alert">{error}</p>}

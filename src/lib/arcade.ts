@@ -200,13 +200,113 @@ async function call<T>(
   }
 }
 
-/** Send the browser to Google. It returns to this page with `?auth=`. */
+/**
+ * Where a sign-in started in the phone app is sent back to: the app's own
+ * address, which the system browser hands to the installed app. The scheme is
+ * registered in ios/App/App/Info.plist and the whole address is on the auth
+ * server's APP_REDIRECTS list, which matches it exactly.
+ */
+export const APP_AUTH_RETURN = "com.victorsaly.delulubeats://auth";
+
+type CapacitorGlobal = { isNativePlatform?: () => boolean };
+const isNativeApp = () =>
+  !!(window as unknown as { Capacitor?: CapacitorGlobal }).Capacitor?.isNativePlatform?.();
+
+/** Asked by `signIn()` in the phone app; answered by the sheet in ArcadeSession. */
+export const SIGN_IN_ASK = "beats-sign-in-ask";
+
+/**
+ * Offer to sign in.
+ *
+ * On the web there is one way, so this goes straight to Google. The phone app
+ * has two, Apple and Google, so it opens a sheet to choose between them.
+ */
 export const signIn = () => {
+  if (document.documentElement.classList.contains("app")) {
+    window.dispatchEvent(new Event(SIGN_IN_ASK));
+    return;
+  }
+  signInWithGoogle();
+};
+
+/**
+ * Send the player to Google.
+ *
+ * On the web this is a plain navigation that returns to this page with
+ * `?auth=`. In the phone app it cannot be: Google refuses to sign anyone in
+ * inside an embedded web view. So the app opens the system browser sheet and
+ * the auth server returns to the app's own address with the one-time code
+ * (see ArcadeSession, which receives it).
+ */
+export const signInWithGoogle = () => {
+  if (isNativeApp()) {
+    const url = `${BASE}/v1/auth/start?redirect=${encodeURIComponent(APP_AUTH_RETURN)}`;
+    void import("@capacitor/browser")
+      .then(({ Browser }) => Browser.open({ url }))
+      .catch(() => { /* no browser sheet: nothing to fall back to in a web view */ });
+    return;
+  }
   const back = `${window.location.origin}${window.location.pathname}`;
   /* An absolute URL to another origin — Next's router cannot and should not
      handle it, so this is a real navigation on purpose. */
   window.location.href = `${BASE}/v1/auth/start?redirect=${encodeURIComponent(back)}`;
 };
+
+/** The app's bundle id: who Apple's identity token is issued for. */
+const APPLE_CLIENT_ID = "com.victorsaly.delulubeats";
+
+export type SignInResult = { name: string; posted: PostedRun | null };
+
+/**
+ * Sign in with Apple, on the phone only.
+ *
+ * iOS shows its own sheet and hands back a signed identity token; the server
+ * checks the signature and answers with a session. Only the first name is
+ * asked for, as a suggestion for the board name. No email.
+ *
+ * Returns null when the player backs out or anything fails: the caller says
+ * so, and nothing is left half signed in.
+ */
+export async function signInWithApple(): Promise<SignInResult | null> {
+  if (!isNativeApp()) return null;
+  try {
+    const { SignInWithApple } = await import("@capacitor-community/apple-sign-in");
+    const { response } = await SignInWithApple.authorize({
+      clientId: APPLE_CLIENT_ID,
+      redirectURI: APP_AUTH_RETURN,   // unused by the native sheet, required by the type
+      scopes: "name",
+    });
+    if (!response?.identityToken) return null;
+    const { ok, data } = await call<{ token: string; name: string }>("/v1/auth/apple", {
+      method: "POST",
+      /* The authorization code lets the server revoke this sign-in at Apple
+         if the account is ever deleted, which Apple requires. */
+      body: {
+        identityToken: response.identityToken,
+        authorizationCode: response.authorizationCode || undefined,
+        name: response.givenName ?? undefined,
+      },
+      timeout: 10000,
+    });
+    if (!ok || !data?.token) return null;
+    writeToken(data.token);
+    return { name: data.name, posted: await flushPendingRun(data.token) };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Spend a code the app was handed through its URL scheme, and post any run
+ * that was waiting for a session. The app never reloads on the way, so the
+ * held run is still there.
+ */
+export async function finishAppSignIn(code: string): Promise<{ name: string; posted: PostedRun | null } | null> {
+  const session = await claimSession(code);
+  if (!session) return null;
+  const token = readToken();
+  return { name: session.name, posted: token ? await flushPendingRun(token) : null };
+}
 
 /**
  * Finish a sign-in just returned from Google.

@@ -7,6 +7,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     { url: SITE_URL, changeFrequency: "monthly", priority: 1 },
     { url: `${SITE_URL}/about/`, changeFrequency: "yearly", priority: 0.6 },
+    { url: `${SITE_URL}/privacy/`, changeFrequency: "yearly", priority: 0.3 },
     { url: `${SITE_URL}/studio/`, changeFrequency: "monthly", priority: 0.9 },
     ...GAME_ROUTES.map((route) => ({
       url: `${SITE_URL}${route}/`,

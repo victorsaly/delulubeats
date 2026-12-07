@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { useAppMode } from "@/lib/app";
 
 /**
  * Living background with four looks — a different one greets you on
@@ -18,7 +19,10 @@ type Mode = (typeof MODES)[number];
 
 export default function Aurora() {
   const pathname = usePathname();
-  const disabled = pathname.startsWith("/studio");
+  /* The phone app runs without it: a moving field behind a menu fights the
+     menu, and it is a full-screen canvas redrawn every frame on a phone. */
+  const app = useAppMode();
+  const disabled = pathname.startsWith("/studio") || app;
   const [mode, setMode] = useState<Mode>(() => MODES[Math.floor(Math.random() * MODES.length)]);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 

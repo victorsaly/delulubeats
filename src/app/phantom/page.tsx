@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import GameSetup, { type DiffDef } from "@/components/GameSetup";
 import Leaderboard from "@/components/Leaderboard";
 import { Item, Pop, Stagger } from "@/components/Fx";
-import { audio, bass, clap, click, hat, heardNow, kick } from "@/lib/audio";
+import { audio, bass, clap, click, hat, heardNow, kick, tapTime } from "@/lib/audio";
 import ShareScore from "@/components/ShareScore";
 import { getBest, recordPlay, scoreKey, setBest, usePref, dailySeed, dayNumber, todayStamp } from "@/lib/store";
 import { postRun, signIn, useSignedIn } from "@/lib/arcade";
@@ -190,9 +190,9 @@ export default function PhantomGame() {
     beginRound(0);
   };
 
-  const tap = () => {
+  const tap = (e?: { timeStamp: number }) => {
     if (phaseRef.current !== "silence") return;
-    completeRound(heardNow());
+    completeRound(tapTime(e));
   };
 
   const advance = () => {
@@ -242,7 +242,7 @@ export default function PhantomGame() {
       }
       if ((event.key === " " || event.key === "Enter") && phase === "silence" && !event.repeat) {
         event.preventDefault();
-        tap();
+        tap(event);
       }
     };
     document.addEventListener("keydown", onKey);
@@ -314,6 +314,16 @@ export default function PhantomGame() {
           <div className={styles.score}>{total.toFixed(1)}<small> / 30</small></div>
           <div className="resTotal">best {best.toFixed(1)}</div>
           {record && <div className="record">New best</div>}
+          {/* The phone app's breakdown: one card a drop, then how many landed. */}
+          <div className="statRow appOnly">
+            {results.map((result, index) => (
+              <div className="stat" key={index}>
+                <b>{result.error === null ? "Miss" : `${Math.abs(Math.round(result.error))}ms`}</b>
+                <span>drop {index + 1}{result.error === null ? "" : result.error < 0 ? " · early" : " · late"}</span>
+              </div>
+            ))}
+            <div className="stat"><b>{results.filter((r) => r.score >= 9).length}/{ROUNDS}</b><span>landed</span></div>
+          </div>
           <div className="resActions">
             <button className="cta" data-note={523} onClick={start}>Again</button>
             <ShareScore

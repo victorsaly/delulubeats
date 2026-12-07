@@ -13,15 +13,24 @@
     "test:audio": "node scripts/audio-invariants.mjs",
     "social": "node scripts/gen-social.mjs",
     "sync:arcade": "node scripts/sync-arcade.mjs",
-    "icons": "node scripts/gen-icons.mjs"
+    "icons": "node scripts/gen-icons.mjs",
+    "build:app": "NEXT_PUBLIC_ARCADE_API=https://api.victorsaly.com npm run build",
+    "ios": "npm run build:app && cap sync ios && cap open ios",
+    "ios:assets": "node scripts/gen-ios-assets.mjs"
   },
   "dependencies": {
+    "@capacitor-community/apple-sign-in": "^7.1.0",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/browser": "^8.0.5",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/ios": "^8.6.3",
     "motion": "^13.1.1",
     "next": "16.3.3",
     "react": "19.2.8",
     "react-dom": "19.2.8"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",

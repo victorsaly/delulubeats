@@ -279,7 +279,7 @@ export default function TimeGame() {
         >
           {phase === "ready" ? "Press and hold" : "Release to stop"}
         </button>
-        <div className="hint">Hold button or space · match the taps</div>
+        <div className="hint">Hold button<span className="kbdWords"> or space</span> · match the taps</div>
       </main>
     );
   }

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import GameSetup, { type DiffDef } from "@/components/GameSetup";
 import Leaderboard from "@/components/Leaderboard";
 import { Pop, Stagger, Item } from "@/components/Fx";
-import { audio, click, hat, heardNow, kick, snare } from "@/lib/audio";
+import { audio, click, hat, heardNow, kick, snare, tapTime } from "@/lib/audio";
 import ShareScore from "@/components/ShareScore";
 import { getBest, recordPlay, scoreKey, setBest, usePref, dailySeed, dayNumber, todayStamp } from "@/lib/store";
 import { postRun, signIn, useSignedIn } from "@/lib/arcade";
@@ -187,10 +187,10 @@ export default function FeverGame() {
     frame.current = requestAnimationFrame(tick);
   };
 
-  const tap = () => {
+  const tap = (e?: { timeStamp: number }) => {
     if (phaseRef.current !== "play") return;
     const p = plan.current;
-    const t = heardNow();
+    const t = tapTime(e);
     const slot = Math.round((t - p.playStartCtx) / p.beat);
     if (slot < 0 || slot >= PLAY_BEATS || hits.current.has(slot)) return;
     const target = p.playStartCtx + slot * p.beat;
@@ -222,7 +222,7 @@ export default function FeverGame() {
       }
       if ((event.key === " " || event.key === "Enter") && phase === "play" && !event.repeat) {
         event.preventDefault();
-        tap();
+        tap(event);
       }
     };
     document.addEventListener("keydown", onKey);
@@ -281,6 +281,20 @@ export default function FeverGame() {
           </div>
           <div className="resTotal">best {best.toFixed(1)} · {judgements.filter((hit) => hit.score > 0).length}/{PLAY_BEATS} fed</div>
           {record && <div className="record">New best</div>}
+          {/* The phone app's breakdown, as cards. Only taps that landed have an
+              error to average; a skipped beat is counted, not measured. */}
+          {(() => {
+            const landed = judgements.filter((hit) => Number.isFinite(hit.error));
+            const ms = (v: number) => `${Math.round(v)}ms`;
+            return (
+              <div className="statRow appOnly">
+                <div className="stat"><b>{judgements.filter((hit) => hit.score > 0).length}/{PLAY_BEATS}</b><span>beats fed</span></div>
+                <div className="stat"><b>{PLAY_BEATS - landed.length}</b><span>skipped</span></div>
+                <div className="stat"><b>{landed.length ? ms(landed.reduce((sum, hit) => sum + hit.error, 0) / landed.length) : "–"}</b><span>average off</span></div>
+                <div className="stat"><b>{landed.length ? ms(Math.min(...landed.map((hit) => hit.error))) : "–"}</b><span>closest tap</span></div>
+              </div>
+            );
+          })()}
           <div className="resActions">
             <button className="cta" data-note={523} onClick={start}>Dream again</button>
             <ShareScore

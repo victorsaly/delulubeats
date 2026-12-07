@@ -257,3 +257,11 @@
 @media (prefers-reduced-motion: reduce) {
   .on i, .pickable:hover i { transform: none; }
 }
+
+/* The phone app: clear the notch and the round back button beside it. */
+:global(html.app) .eyebrow {
+  top: calc(var(--sat) + 62px);
+  font-size: 13px;
+}
+:global(html.app) .roundTag { top: calc(var(--sat) + 96px); font-size: 12px; }
+:global(html.app) .hint { bottom: calc(var(--sab) + 14px); }

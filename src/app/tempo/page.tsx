@@ -7,7 +7,7 @@ import ShareScore from "@/components/ShareScore";
 import Celebrate from "@/components/Celebrate";
 import { Stagger, Item, Pop } from "@/components/Fx";
 import GameMark from "@/components/GameMark";
-import { audio, kick, snare, hat, click, uiBlip, setDrumKit, loadKitSamples, type DrumKitName } from "@/lib/audio";
+import { audio, kick, snare, hat, click, uiBlip, setDrumKit, loadKitSamples, heardNow, tapTime, type DrumKitName } from "@/lib/audio";
 import { getBest, setBest, scoreKey, runRng, usePref, recordPlay, seededRng, dailySeed, dayNumber, todayStamp } from "@/lib/store";
 import { postRun, signIn, useSignedIn } from "@/lib/arcade";
 import { readAccent, shade } from "@/lib/accent";
@@ -377,7 +377,9 @@ export default function TempoGame() {
     let lastHudPts = -1;
     const loop = () => {
       raf = requestAnimationFrame(loop);
-      const nowT = c.currentTime;
+      /* The heard clock, the same one taps are judged on: a rock reaches the
+         ring when its sound reaches the ear, not one output buffer earlier. */
+      const nowT = heardNow();
       const W = cv.width, H = cv.height;
       /* lane geometry per format — every format keeps one truth:
          a note sits exactly on the hit ring at its moment. */
@@ -677,13 +679,12 @@ export default function TempoGame() {
 
   /* ---------- input ---------- */
   const judgeId = useRef(0);
-  const tap = () => {
+  const tap = (e?: { timeStamp: number }) => {
     if (phase !== "play" || !run.current) return;
-    const c = audio();
     /* players react to what they HEAR — on Bluetooth that lags the
-       clock, so judge against the perceived time, not the raw one */
-    const latency = c.outputLatency || c.baseLatency || 0;
-    const j = applyTap(run.current, c.currentTime - latency);
+       clock, so judge against the perceived time, not the raw one.
+       tapTime() also takes off how late this handler ran. */
+    const j = applyTap(run.current, tapTime(e));
     uiBlip(j.blip, 0.055, 0.09);
     setJudge({ text: j.text, id: ++judgeId.current, color: j.color });
   };
@@ -691,7 +692,7 @@ export default function TempoGame() {
   useEffect(() => {
     if (phase !== "play") return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.code === "Space" || e.key === "Enter") { e.preventDefault(); tap(); }
+      if (e.code === "Space" || e.key === "Enter") { e.preventDefault(); tap(e); }
       if (e.key === "Escape" && !document.fullscreenElement) { e.preventDefault(); setPhase("menu"); }
     };
     document.addEventListener("keydown", onKey);
@@ -756,7 +757,7 @@ export default function TempoGame() {
                 }} />
             </Item>
           </Stagger>
-          <div className="hint">Tap · click · or spacebar</div>
+          <div className="hint">Tap<span className="kbdWords"> · click · or spacebar</span></div>
         </main>
       )}
 

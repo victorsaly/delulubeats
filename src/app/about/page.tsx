@@ -131,6 +131,9 @@ export default function AboutPage() {
               clearing your site data still takes those with it. Sound matters in most of the games,
               so headphones help. Mouse, keyboard and touch all work.
             </p>
+            <p>
+              The full detail is in the <Link href="/privacy">privacy policy</Link>.
+            </p>
           </div>
         </section>
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useAppMode } from "@/lib/app";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { audioState, uiBlip, unlockAudio } from "@/lib/audio";
 
@@ -35,6 +36,7 @@ const subscribe = (cb: () => void) => {
  * renders at all.
  */
 export default function SoundGate() {
+  const app = useAppMode();
   const [open, setOpen] = useState(true);
   /* Read through the store's event so the server renders the first-visit copy
      and hydration corrects it — a lazy useState initialiser would touch
@@ -83,7 +85,8 @@ export default function SoundGate() {
     return () => document.removeEventListener("visibilitychange", onVis);
   }, []);
 
-  if (!open) return null;
+  /* The phone app plays sound without asking; its first-run screen says so. */
+  if (!open || app) return null;
 
   return (
     <div className="soundGate" role="dialog" aria-modal="true" aria-labelledby="soundGateTitle">

@@ -145,6 +145,13 @@ export default function PianoGame() {
   const [view, setView] = useState<View>(EMPTY);   // render-side snapshot; logic mutates the ref
 
   const keys = useMemo(() => buildKeys(SPAN[diff], WHITES_ONLY[diff]), [diff]);
+  /* Where the sharps would sit on a whites-only keyboard. Drawn in the phone
+     app only, and never playable: see .pKey.ghost. */
+  const ghosts = useMemo(() => {
+    if (!WHITES_ONLY[diff]) return [];
+    const full = buildKeys(SPAN[diff], false);
+    return full.filter((k) => k.black).map((k) => ({ left: k.left, width: k.width }));
+  }, [diff]);
   const R = useRef<Run>({ rng: Math.random, ...EMPTY });
   const timers = useRef<number[]>([]);
   const clock = useRef({ deadline: 0, total: 1, nextTick: 0 });
@@ -434,6 +441,9 @@ export default function PianoGame() {
           <div ref={barRef} style={{ transform: phase === "recall" ? undefined : "scaleX(0)" }} />
         </div>
         <div className={`pianoWrap ${phase === "recall" ? "live" : ""}`} role="group" aria-label="Piano keyboard">
+          {ghosts.map((k) => (
+            <i key={k.left} className="pKey black ghost" aria-hidden style={{ left: `${k.left}%`, width: `${k.width}%` }} />
+          ))}
           {keys.map((k, i) => {
             const mk = g.marks[i] ?? "";
             return (

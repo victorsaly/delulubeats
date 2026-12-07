@@ -282,6 +282,19 @@ export default function OffGridGame() {
           <div className={styles.score}>{total}<small> / 50</small></div>
           <div className="resTotal">best {best.toFixed(0)} · {results.filter((r) => r.score === 10).length}/{ROUNDS} nailed</div>
           {record && <div className="record">New best</div>}
+          {/* The phone app's breakdown, as cards. */}
+          {(() => {
+            const nailed = results.filter((r) => r.score === 10);
+            const near = results.filter((r) => r.score > 0 && r.score < 10).length;
+            return (
+              <div className="statRow appOnly">
+                <div className="stat"><b>{nailed.length}/{ROUNDS}</b><span>nailed</span></div>
+                <div className="stat"><b>{near}</b><span>one step out</span></div>
+                <div className="stat"><b>{results.length - nailed.length - near}</b><span>missed</span></div>
+                <div className="stat"><b>{nailed.length ? `${Math.round(Math.min(...nailed.map((r) => r.offset)))}ms` : "–"}</b><span>thinnest caught</span></div>
+              </div>
+            );
+          })()}
           <div className="resActions">
             <button className="cta" data-note={523} onClick={start}>Again</button>
             <ShareScore

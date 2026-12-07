@@ -5,6 +5,8 @@ import Link from "next/link";
 import { Stagger, Item, Tilt } from "@/components/Fx";
 import GameMark, { type GameKey } from "@/components/GameMark";
 import { useStats, streakOf } from "@/lib/store";
+import AppHome from "@/components/AppHome";
+import { useAppMode } from "@/lib/app";
 
 const GAMES: { game: GameKey; note: number; title: string; blurb: string }[] = [
   { game: "color", note: 523, title: "Afterimage", blurb: "Five colors, one at a time, then nothing. Rebuild each one on a slider." },
@@ -30,6 +32,7 @@ function CardStats({ game }: { game: string }) {
 }
 
 export default function Hub() {
+  const app = useAppMode();
   const fieldRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
 
@@ -198,6 +201,9 @@ export default function Hub() {
     };
   }, []);
 
+  /* The phone app has its own front page: a daily and a grid, not a hero. */
+  if (app) return <AppHome games={GAMES} />;
+
   return (
     <main className="stage menuStage hubStage">
       <div className="starField" aria-hidden ref={fieldRef}><i /><i /><i /></div>
@@ -256,6 +262,7 @@ export default function Hub() {
       <div className="hint deskHint">
         <Link href="/about" className="hubMetaLink">About &amp; credits</Link>
         {" · "}<Link href="/leaderboard" className="hubMetaLink">Leaderboard</Link>
+        {" · "}<Link href="/calibrate" className="hubMetaLink">Calibrate</Link>
         {" · "}Sound on · headphones recommended · F fullscreen · B changes the background
       </div>
       <div className="footJoke">
@@ -265,6 +272,7 @@ export default function Hub() {
       <div className="hint touchNote">
         <Link href="/about" className="hubMetaLink">About &amp; credits</Link>
         {" · "}<Link href="/leaderboard" className="hubMetaLink">Leaderboard</Link>
+        {" · "}<Link href="/calibrate" className="hubMetaLink">Calibrate</Link>
         {" · "}Works on touch — tap to play · sound on, headphones recommended
       </div>
     </main>
